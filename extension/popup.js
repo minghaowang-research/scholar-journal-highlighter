@@ -276,7 +276,8 @@ document.getElementById("export-btn").addEventListener("click", () => {
     try {
       const list = prefs.customJournals || [];
       if (list.length === 0) return;
-      const csv = "Journal Name\n" + list.join("\n");
+      // Quote every name: many journal names contain a comma, and import reads up to the first one.
+      const csv = "Journal Name\n" + list.map((n) => '"' + n.replace(/"/g, '""') + '"').join("\n");
       const blob = new Blob([csv], { type: "text/csv" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
@@ -315,8 +316,9 @@ async function parseCsvFile(file) {
   const lines = text.split(/\r?\n/);
   return lines.slice(1).map((line) => {
     if (line.startsWith('"')) {
-      const end = line.indexOf('"', 1);
-      return end > 0 ? line.substring(1, end).trim() : "";
+      // Quoted field; "" inside it is an escaped quote
+      const m = line.match(/^"((?:[^"]|"")*)"/);
+      return m ? m[1].replace(/""/g, '"').trim() : "";
     }
     return line.split(",")[0].trim();
   }).filter((name) => name.length > 0);

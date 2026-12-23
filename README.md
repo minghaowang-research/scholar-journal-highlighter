@@ -160,7 +160,7 @@ python scripts/build_journals.py
 ```
 This outputs to both `data/journals.json` and `extension/journals.json`.
 
-**Auto-update for installed extensions:** The extension fetches journal data and config from this repo on GitHub (7-day cache). When you push updated data, all installed extensions pick up changes within 7 days -- no reinstall needed.
+**Auto-update for installed extensions:** The extension fetches journal data and config from this repo on GitHub (24-hour cache). When you push updated data, all installed extensions pick up changes within 24 hours -- no reinstall needed.
 
 **Updating Sci-Hub URL:** Edit `data/config.json` and push. Users can also override the URL in the extension popup settings.
 

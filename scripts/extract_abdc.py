@@ -41,25 +41,31 @@ def extract(xlsx_path):
     ws = wb.active
 
     rows = list(ws.iter_rows(values_only=True))
-    header = [str(c).strip().lower() if c else "" for c in rows[0]]
-
+    # The header is not on row 1 (the 2025 file has blank rows, a title and a note first): take
+    # the first of the top 20 rows that has both a title column and a rating/rank column.
     title_col = None
     rating_col = None
-    for i, h in enumerate(header):
-        if "title" in h and title_col is None:
-            title_col = i
-        if "rating" in h or "rank" in h:
-            rating_col = i
+    header_row = None
+    for r, row in enumerate(rows[:20]):
+        header = [str(c).strip().lower() if c else "" for c in row]
+        t = next((i for i, h in enumerate(header) if "title" in h), None)
+        k = None
+        for i, h in enumerate(header):
+            if "rating" in h or "rank" in h:
+                k = i
+        if t is not None and k is not None:
+            title_col, rating_col, header_row = t, k, r
+            break
 
-    if title_col is None or rating_col is None:
-        print(f"Could not find title/rating columns in header: {header}")
+    if header_row is None:
+        print("Could not find a header row with title and rating columns in the first 20 rows")
         sys.exit(1)
 
     print(f"Using column {title_col} ('{header[title_col]}') for title")
     print(f"Using column {rating_col} ('{header[rating_col]}') for rating")
 
     journals = []
-    for row in rows[1:]:
+    for row in rows[header_row + 1:]:
         if not row[title_col] or not row[rating_col]:
             continue
         name = str(row[title_col]).strip()

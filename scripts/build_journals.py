@@ -21,6 +21,21 @@ ALIASES = {
     "Harvard Business Review": ["hbr", "harv bus rev"],
     "Human Relations": ["hum relat"],
     "Human Resource Management": ["hrm", "hum resour manage"],
+    "Human Resource Management Journal (UK)": ["human resource management journal"],
+    "ILR Review (Industrial and Labor Relations Review)": ["ilr review", "industrial and labor relations review"],
+    "Financial Review (US)": ["financial review"],
+    "The Economic History Review: a journal of economic and social history": ["economic history review"],
+    "Urban Studies: an international journal for research in urban studies": ["urban studies"],
+    "Leisure Sciences: an interdisciplinary journal": ["leisure sciences"],
+    "Population Studies: a journal of demography": ["population studies"],
+    "Labour History: a journal of labour and social history": ["labour history"],
+    "Global Networks: A Journal of Transnational Affairs": ["global networks"],
+    "Theory and Decision: an international journal for multidisciplinary advances in decision sciences": ["theory and decision"],
+    "International Negotiation: a journal of theory and practice": ["international negotiation"],
+    "Economic and Industrial Democracy: an international journal": ["economic and industrial democracy"],
+    "Policy and Politics: an international journal": ["policy and politics"],
+    "Work & Stress: An international Journal of Work, Health and Organisations": ["work and stress"],
+    "Structural Equation Modelling: A Multidisciplinary Journal": ["structural equation modeling", "structural equation modeling: a multidisciplinary journal"],
     "Information Systems Research": ["isr", "inform syst res", "inf. syst. res."],
     "INFORMS Journal on Computing": ["ijoc", "j on computing", "journal on computing", "informs j comput"],
     "Journal of Accounting and Economics": ["jae", "j account econ", "j. account. econ."],
@@ -57,7 +72,7 @@ ALIASES = {
     "Review of Economic Studies": ["rev econ stud", "r econ stud"],
     "Review of Finance": ["rev financ"],
     "Review of Financial Studies": ["rfs", "rev financ stud", "rev. financ. stud."],
-    "Sloan Management Review": ["smr", "mit sloan manage rev", "sloan manage rev"],
+    "MIT Sloan Management Review": ["smr", "mit sloan manage rev", "sloan manage rev", "sloan management review"],
     "Strategic Entrepreneurship Journal": ["sej", "strateg entrep j"],
     "Strategic Management Journal": ["smj", "strateg manage j", "strat. mgmt. j."],
     "The Accounting Review": ["tar", "account rev", "accounting review"],
@@ -65,6 +80,13 @@ ALIASES = {
     "Journal of Services Marketing": ["j serv market", "j. serv. marketing"],
     "Journal of Interactive Marketing": ["j interact market", "j. interact. marketing"],
     "Journal of Business Research": ["jbr", "j bus res", "j. bus. res."],
+}
+
+
+# ABDC names that are the same journal as an FT50 / UTD24 entry under another name. Without this
+# the journal is split into two entries and each half lacks the other's badge.
+ABDC_SAME_AS = {
+    "Human Resource Management (US)": "Human Resource Management",
 }
 
 
@@ -115,8 +137,9 @@ def build_journals_json(
             entry["lists"].append("ft50")
 
     for aj in abdc:
-        norm = normalize(aj["name"])
-        entry = get_entry(aj["name"], norm)
+        name = ABDC_SAME_AS.get(aj["name"], aj["name"])
+        norm = normalize(name)
+        entry = get_entry(name, norm)
         if "abdc" not in entry["lists"]:
             entry["lists"].append("abdc")
         entry["abdc"] = aj["rating"]

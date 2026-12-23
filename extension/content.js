@@ -56,6 +56,9 @@ function buildLookup(journals) {
 }
 
 function matchJournal(extractedName) {
+  // An ellipsis at either end means Scholar cut the name ("Journal of Marketing ..." may be
+  // Journal of Marketing Education). A cut name is never matched: no badge beats a wrong badge.
+  if (/^\s*(…|\.\.\.)|(…|\.\.\.)\s*$/.test(extractedName)) return null;
   const norm = normalize(extractedName);
   if (!norm || norm.length < 3) return null;
 
@@ -297,7 +300,8 @@ function injectSummaryBar(data) {
   }
   const totalItem = document.createElement("span");
   totalItem.className = "sjh-sum-item sjh-sum-total";
-  totalItem.textContent = total + " in Scholar profile";
+  totalItem.textContent = total + " in Scholar profile" +
+    (data.complete === false ? " (incomplete: Scholar stopped answering, reload to retry)" : "");
   bar.appendChild(totalItem);
 
   if (!activeFilter && parts.length > 0) {
@@ -397,8 +401,14 @@ function openNoReferrer(tab, url) {
 
 function extractDOIFromUrl(url) {
   const match = url.match(/\b(10\.\d{4,}\/[^\s?#]+)/);
-  if (match) return match[1].replace(/\.pdf$/i, "").replace(/[.,;:)\]]+$/, "");
-  return null;
+  if (!match) return null;
+  return match[1]
+    .replace(/\.pdf$/i, "")
+    // Publisher page suffixes that are not part of the DOI (.../full, .../full/html, .../abstract)
+    .replace(/(\/(full|pdf|epdf|abstract|html))+$/i, "")
+    // Oxford article pages add a numeric article id after the DOI (10.1093/jcr/ucad027/7128246)
+    .replace(/^(10\.1093\/.+\/[^\/]+)\/\d+$/, "$1")
+    .replace(/[.,;:)\]]+$/, "");
 }
 
 function stripQueryParams(url) {

@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "updated": "2026-09-11",
+  "updated": "2026-12-23",
   "journals": [
     {
       "name": "Abacus",
@@ -1567,7 +1567,9 @@
     {
       "name": "Economic and Industrial Democracy: an international journal",
       "normalized": "economic and industrial democracy an international journal",
-      "aliases": [],
+      "aliases": [
+        "economic and industrial democracy"
+      ],
       "lists": [
         "abdc"
       ],
@@ -2255,7 +2257,9 @@
     {
       "name": "Financial Review (US)",
       "normalized": "financial review us",
-      "aliases": [],
+      "aliases": [
+        "financial review"
+      ],
       "lists": [
         "abdc"
       ],
@@ -2336,7 +2340,9 @@
     {
       "name": "Global Networks: A Journal of Transnational Affairs",
       "normalized": "global networks a journal of transnational affairs",
-      "aliases": [],
+      "aliases": [
+        "global networks"
+      ],
       "lists": [
         "abdc"
       ],
@@ -2555,15 +2561,7 @@
         "hum resour manage"
       ],
       "lists": [
-        "ft50"
-      ],
-      "abdc": null
-    },
-    {
-      "name": "Human Resource Management (US)",
-      "normalized": "human resource management us",
-      "aliases": [],
-      "lists": [
+        "ft50",
         "abdc"
       ],
       "abdc": "A*"
@@ -2571,7 +2569,9 @@
     {
       "name": "Human Resource Management Journal (UK)",
       "normalized": "human resource management journal uk",
-      "aliases": [],
+      "aliases": [
+        "human resource management journal"
+      ],
       "lists": [
         "abdc"
       ],
@@ -2634,7 +2634,10 @@
     {
       "name": "ILR Review (Industrial and Labor Relations Review)",
       "normalized": "ilr review industrial and labor relations review",
-      "aliases": [],
+      "aliases": [
+        "ilr review",
+        "industrial and labor relations review"
+      ],
       "lists": [
         "abdc"
       ],
@@ -3258,7 +3261,9 @@
     {
       "name": "International Negotiation: a journal of theory and practice",
       "normalized": "international negotiation a journal of theory and practice",
-      "aliases": [],
+      "aliases": [
+        "international negotiation"
+      ],
       "lists": [
         "abdc"
       ],
@@ -5426,7 +5431,9 @@
     {
       "name": "Labour History: a journal of labour and social history",
       "normalized": "labour history a journal of labour and social history",
-      "aliases": [],
+      "aliases": [
+        "labour history"
+      ],
       "lists": [
         "abdc"
       ],
@@ -5480,7 +5487,9 @@
     {
       "name": "Leisure Sciences: an interdisciplinary journal",
       "normalized": "leisure sciences an interdisciplinary journal",
-      "aliases": [],
+      "aliases": [
+        "leisure sciences"
+      ],
       "lists": [
         "abdc"
       ],
@@ -5746,8 +5755,14 @@
     {
       "name": "MIT Sloan Management Review",
       "normalized": "mit sloan management review",
-      "aliases": [],
+      "aliases": [
+        "smr",
+        "mit sloan manage rev",
+        "sloan manage rev",
+        "sloan management review"
+      ],
       "lists": [
+        "ft50",
         "abdc"
       ],
       "abdc": "A"
@@ -6099,7 +6114,9 @@
     {
       "name": "Policy and Politics: an international journal",
       "normalized": "policy and politics an international journal",
-      "aliases": [],
+      "aliases": [
+        "policy and politics"
+      ],
       "lists": [
         "abdc"
       ],
@@ -6162,7 +6179,9 @@
     {
       "name": "Population Studies: a journal of demography",
       "normalized": "population studies a journal of demography",
-      "aliases": [],
+      "aliases": [
+        "population studies"
+      ],
       "lists": [
         "abdc"
       ],
@@ -6832,19 +6851,6 @@
       "abdc": "A"
     },
     {
-      "name": "Sloan Management Review",
-      "normalized": "sloan management review",
-      "aliases": [
-        "smr",
-        "mit sloan manage rev",
-        "sloan manage rev"
-      ],
-      "lists": [
-        "ft50"
-      ],
-      "abdc": null
-    },
-    {
       "name": "Small Business Economics",
       "normalized": "small business economics",
       "aliases": [],
@@ -7127,7 +7133,10 @@
     {
       "name": "Structural Equation Modelling: A Multidisciplinary Journal",
       "normalized": "structural equation modelling a multidisciplinary journal",
-      "aliases": [],
+      "aliases": [
+        "structural equation modeling",
+        "structural equation modeling: a multidisciplinary journal"
+      ],
       "lists": [
         "abdc"
       ],
@@ -7313,7 +7322,9 @@
     {
       "name": "The Economic History Review: a journal of economic and social history",
       "normalized": "economic history review a journal of economic and social history",
-      "aliases": [],
+      "aliases": [
+        "economic history review"
+      ],
       "lists": [
         "abdc"
       ],
@@ -7581,7 +7592,9 @@
     {
       "name": "Theory and Decision: an international journal for multidisciplinary advances in decision sciences",
       "normalized": "theory and decision an international journal for multidisciplinary advances in decision sciences",
-      "aliases": [],
+      "aliases": [
+        "theory and decision"
+      ],
       "lists": [
         "abdc"
       ],
@@ -7833,7 +7846,9 @@
     {
       "name": "Urban Studies: an international journal for research in urban studies",
       "normalized": "urban studies an international journal for research in urban studies",
-      "aliases": [],
+      "aliases": [
+        "urban studies"
+      ],
       "lists": [
         "abdc"
       ],
@@ -7878,7 +7893,9 @@
     {
       "name": "Work & Stress: An international Journal of Work, Health and Organisations",
       "normalized": "work and stress an international journal of work health and organisations",
-      "aliases": [],
+      "aliases": [
+        "work and stress"
+      ],
       "lists": [
         "abdc"
       ],

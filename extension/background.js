@@ -78,7 +78,9 @@ async function fetchConfig() {
 }
 
 function doiCacheKey(title) {
-  return "doi_" + title.toLowerCase().replace(/[^a-z0-9]/g, "").substring(0, 80);
+  // Keep letters and digits of every script: with a-z0-9 only, all Chinese, Japanese, Korean or
+  // Cyrillic titles became the same key "doi_" and shared one cached DOI.
+  return "doi_" + title.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "").substring(0, 80);
 }
 
 async function lookupDOI(title) {
@@ -156,8 +158,14 @@ function isPublisherUrl(href) {
 
 function extractDOIFromUrl(url) {
   const match = url.match(/\b(10\.\d{4,}\/[^\s?#]+)/);
-  if (match) return match[1].replace(/\.pdf$/i, "").replace(/[.,;:)\]]+$/, "");
-  return null;
+  if (!match) return null;
+  return match[1]
+    .replace(/\.pdf$/i, "")
+    // Publisher page suffixes that are not part of the DOI (.../full, .../full/html, .../abstract)
+    .replace(/(\/(full|pdf|epdf|abstract|html))+$/i, "")
+    // Oxford article pages add a numeric article id after the DOI (10.1093/jcr/ucad027/7128246)
+    .replace(/^(10\.1093\/.+\/[^\/]+)\/\d+$/, "$1")
+    .replace(/[.,;:)\]]+$/, "");
 }
 
 async function resolvePaperFromCitation(citationUrl, title) {
@@ -200,18 +208,19 @@ async function resolvePaperFromCitation(citationUrl, title) {
 async function fetchAllProfilePublications(profileUrl) {
   const url = new URL(profileUrl);
   const userId = url.searchParams.get("user");
-  if (!userId) return { publications: [], total: 0 };
+  if (!userId) return { publications: [], total: 0, complete: true };
 
   const hl = url.searchParams.get("hl") || "en";
   const allJournals = [];
   let cstart = 0;
   const pagesize = 100;
+  let complete = true; // false when Scholar refused a page, so the counts cover only part of the profile
 
   while (true) {
     const fetchUrl = `https://scholar.google.com/citations?user=${userId}&hl=${hl}&cstart=${cstart}&pagesize=${pagesize}`;
     try {
       const resp = await fetch(fetchUrl);
-      if (!resp.ok) break;
+      if (!resp.ok) { complete = false; break; }
       const html = await resp.text();
 
       const rowRegex = /<tr class="gsc_a_tr[^"]*"[^>]*>([\s\S]*?)<\/tr>/g;
@@ -239,11 +248,12 @@ async function fetchAllProfilePublications(profileUrl) {
       cstart += pagesize;
     } catch (err) {
       console.warn("Scholar Journal Highlighter: profile fetch failed", err);
+      complete = false;
       break;
     }
   }
 
-  return { publications: allJournals, total: allJournals.length };
+  return { publications: allJournals, total: allJournals.length, complete };
 }
 
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
