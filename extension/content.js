@@ -38,7 +38,11 @@ function buildLookup(journals) {
   }
   for (const name of userCustom) {
     const norm = normalize(name);
-    if (!exactMap.has(norm)) {
+    // A My List name that is a listed journal, by its name or by one of its other names
+    // (aliases), is added to that journal. Looking only at names made a custom-only entry for
+    // an alias such as "Sloan Management Review", which then hid the journal's FT50 / ABDC tiers.
+    const entry = exactMap.get(norm) || aliasMap.get(norm);
+    if (!entry) {
       exactMap.set(norm, {
         name: name,
         normalized: norm,
@@ -46,11 +50,8 @@ function buildLookup(journals) {
         lists: ["custom"],
         abdc: null,
       });
-    } else {
-      const entry = exactMap.get(norm);
-      if (!entry.lists.includes("custom")) {
-        entry.lists = [...entry.lists, "custom"];
-      }
+    } else if (!entry.lists.includes("custom")) {
+      entry.lists = [...entry.lists, "custom"];
     }
   }
 }
