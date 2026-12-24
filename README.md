@@ -30,7 +30,7 @@ This extension includes an optional Sci-Hub integration for convenience. **Sci-H
 ### Paper Access (v3.0+)
 
 - **Library proxy** (recommended): adds a Library button that opens the paper through your institution's proxy (e.g., EZproxy, OpenAthens). Enter your proxy URL in settings -- works with any university.
-- **EBSCO links** (v3.4+, optional): adds an EBSCO button that opens the paper's full text (usually the PDF page) through EBSCO's link resolver, using the paper's DOI. Works only if your library subscribes to EBSCO and your browser is logged in (campus network or school login); coverage depends on your library's EBSCO databases. Useful for journals your library has only through EBSCO (e.g., INFORMS journals at some schools). Turn it on in settings and enter your EBSCO link pattern, with `{doi}` where the DOI goes; the button appears only after a pattern is entered. Example (EBSCO's link resolver): `https://openurl.ebsco.com/fulltext/doi:{doi}?sid=ebsco:plink:crawler&id=ebsco:doi:{doi}&crl=f`.
+- **EBSCO links** (v3.4+, optional): adds an EBSCO button that opens the paper through your library's EBSCO link resolver, using the paper's DOI. Works only if your library uses EBSCO and your browser is logged in (campus network or school login); what you get depends on your library's subscriptions.
 - **Sci-Hub links** (optional): adds a Sci-Hub button next to each search result title. Uses DOI extraction from Google Scholar citation pages, with CrossRef API as fallback. Sci-Hub URL is user-configurable. See [disclaimer](#important-about-sci-hub).
 - **Citation highlighting**: high-citation papers are visually emphasized (100+, 500+, 1000+).
 - **Profile summary bar** (v3.2+): on author profile pages, shows publication counts per list with percentages across all publications (e.g., "76 UTD24 (10%) | 105 FT50 (14%) | 777 in Scholar profile").
@@ -74,10 +74,11 @@ Click the puzzle icon in Chrome, then pin Scholar Journal Highlighter. Click the
 
 The extension formats the paper link correctly for each type. With OpenAthens, the paper opens on the publisher's normal address (no proxy name in the URL); look for "Access provided by [your school]" on the page.
 
-**EBSCO links (optional):** Enable "EBSCO links" and enter your EBSCO link pattern with `{doi}` where the DOI goes. Example:
-- `https://openurl.ebsco.com/fulltext/doi:{doi}?sid=ebsco:plink:crawler&id=ebsco:doi:{doi}&crl=f`
+**EBSCO links (optional):** Enable "EBSCO links" and enter your library's EBSCO link pattern with `{doi}` where the DOI goes. Two forms work:
+- Your library's own resolver (Full Text Finder), recommended: `https://resolver.ebscohost.com/openurl?custid=YOUR_LIBRARY_ID&groupid=main&authtype=ip,sso&id=doi:{doi}`. It opens a short page that lists every place your library has the paper (EBSCOhost, the publisher, JSTOR, ...). `YOUR_LIBRARY_ID` is your library's EBSCO customer ID: open any "Find full text" / library link of your library (for example from Google Scholar's library links) and copy the value after `custid=` in the address.
+- EBSCO's general resolver: `https://openurl.ebsco.com/fulltext/doi:{doi}?sid=ebsco:plink:crawler&id=ebsco:doi:{doi}&crl=f`. It opens the PDF directly when it works, but in a test on 102 papers from the UTD24 / FT50 journals (one library, December 2026) it did so for only 67; the others ended on a record without full text, "No exact match" or "Persistent Link Login ... Error Code 108".
 
-EBSCO only has full text for items in your library's EBSCO databases. SSRN working papers and other items your library does not cover show "No exact match".
+SSRN working papers and other items your library does not have show no full-text source. When a paper's link has no DOI and CrossRef has no matching record, the button reads "EBSCO: no DOI".
 
 **Sci-Hub (optional):** Enable "Sci-Hub links" if you wish to use it. See the [disclaimer above](#important-about-sci-hub).
 
@@ -111,9 +112,9 @@ References:
 
 ## DOI Lookup
 
-The extension extracts DOIs in two steps:
-1. **Google Scholar citation page** -- parsed for publisher URLs containing DOIs (works for most papers, no external API needed)
-2. **CrossRef API fallback** -- if step 1 finds no DOI, the [CrossRef API](https://api.crossref.org/) is queried by title. No API key required, 50 req/sec rate limit.
+The Sci-Hub and EBSCO buttons need the paper's DOI. The extension finds it in this order:
+1. **The paper's link** -- on search pages the title link, on profile pages the publisher link on the Google Scholar citation page. Most publisher links contain the DOI.
+2. **CrossRef** -- if the link has no DOI, the [CrossRef API](https://api.crossref.org/) is asked with the title, first author, journal and year that Google Scholar shows. A DOI is used only when the record's title matches the paper; deleted DOIs are skipped. If nothing matches, the button says "no DOI" instead of opening another paper. No API key required. CrossRef allows one search per second, so on a page with many such papers the EBSCO buttons become active one after another.
 
 ## Development
 

@@ -375,15 +375,28 @@ function buildProxyUrl(targetUrl) {
 }
 
 // EBSCO link: the user's own link pattern with {doi} where the DOI goes (no built-in default,
-// since EBSCO access depends on each library). Example: EBSCO's OpenURL link resolver,
-// https://openurl.ebsco.com/fulltext/doi:{doi}?sid=ebsco:plink:crawler&id=ebsco:doi:{doi}&crl=f
+// since EBSCO access depends on each library). Two forms work:
+//   the library's own resolver (Full Text Finder), which lists every source the library has:
+//     https://resolver.ebscohost.com/openurl?custid=<library id>&groupid=main&authtype=ip,sso&id=doi:{doi}
+//   EBSCO's general resolver, which opens the PDF directly when it works:
+//     https://openurl.ebsco.com/fulltext/doi:{doi}?sid=ebsco:plink:crawler&id=ebsco:doi:{doi}&crl=f
+// Tested 2026-12-24 at one library on 102 papers from the UTD24 / FT50 journals: the general
+// resolver opened the PDF for 67; for the rest it showed a record without full text, "No exact
+// match" or "Persistent Link Login ... Error Code 108" (it picked a database the library lacks).
+// The library's resolver listed a full-text source for 48 of the 50 papers it was tried on.
 function getEbscoTemplate() {
-  const tpl = (prefs.ebscoUrl || "").replace(/\s+/g, "");
+  let tpl = (prefs.ebscoUrl || "").replace(/\s+/g, "").replace(/\{doi\}/gi, "{doi}");
+  if (tpl && !/^https?:\/\//i.test(tpl)) tpl = "https://" + tpl;
   return tpl.includes("{doi}") ? tpl : "";
 }
 
 function buildEbscoUrl(doi) {
   return getEbscoTemplate().split("{doi}").join(encodeURIComponent(doi));
+}
+
+// A DOI in a URL path: # and ? must be encoded or the browser cuts the DOI there (10.1002/(SICI)...CO;2-#)
+function doiPath(doi) {
+  return encodeURI(doi).replace(/[?#]/g, encodeURIComponent);
 }
 
 // EBSCO shows a "View details through your institution / Open in a new window" page instead of
@@ -401,19 +414,83 @@ function openNoReferrer(tab, url) {
 }
 
 function extractDOIFromUrl(url) {
-  const match = url.match(/\b(10\.\d{4,}\/[^\s?#]+)/);
+  // Cut at ? # before decoding, so %3F and %23 inside a DOI survive (10.1002/(SICI)...CO;2-%23)
+  const match = url.match(/(?:\b|%2F)(10\.\d{4,}(?:\/|%2F)[^\s?#]+)/i);
   if (!match) return null;
-  return match[1]
+  let doi = match[1];
+  // DOI inside the query string (articles?id=10.1257/aer.1&from=f): the next parameter is not part of it
+  if (url.slice(0, match.index).includes("?")) doi = doi.split("&")[0];
+  try { doi = decodeURIComponent(doi); } catch (_) {}
+  doi = doi
+    .replace(/\/+$/, "")
     .replace(/\.pdf$/i, "")
-    // Publisher page suffixes that are not part of the DOI (.../full, .../full/html, .../abstract)
-    .replace(/(\/(full|pdf|epdf|abstract|html))+$/i, "")
-    // Oxford article pages add a numeric article id after the DOI (10.1093/jcr/ucad027/7128246)
-    .replace(/^(10\.1093\/.+\/[^\/]+)\/\d+$/, "$1")
-    .replace(/[.,;:)\]]+$/, "");
+    // Publisher page suffixes that are not part of the DOI (.../full, .../full/html, .../meta, .../suppl_file/x)
+    .replace(/\/(full|pdf|epdf|abstract|html|meta|summary|fulltext\.html|figures|references|tables|citedby|metrics|suppl_file)(\/.*)?$/i, "")
+    // bioRxiv and medRxiv: version and view (10.1101/2020.03.22.002386v3.full)
+    .replace(/^(10\.(?:1101|64898)\/\d[\d.]*\d)(v\d+)?(\.(full|abstract|short|supplementary|article).*)?$/i, "$1");
+  // Taylor & Francis books: title after the DOI (10.4324/9780203771587/statistical-power-..., 10.1201/b16018/bayesian-...)
+  if (/taylorfrancis/i.test(url)) doi = doi.replace(/^(10\.\d{4,}\/[^\/]+(?:\/\d+(?=\/|$))?)(\/.*)?$/, "$1");
+  // Oxford, MIT Press and other Silverchair sites: numeric article id (and title) after the DOI
+  if (/article[a-z-]*\/doi\//i.test(url)) doi = doi.replace(/^(10\.\d{4,}\/.+?)\/\d{4,}(\/[^\/]*)?$/, "$1");
+  if (/^10\.1093\//.test(doi)) doi = doi.replace(/^(10\.1093\/.+\/[^\/]+)\/\d{5,}$/, "$1");
+  // Trailing punctuation; a closing bracket stays when it is part of the DOI (10.1061/(ASCE)...128:5(375))
+  while (/[.,;:]$/.test(doi) || (/\)$/.test(doi) && doi.split(")").length > doi.split("(").length)
+    || (/\]$/.test(doi) && doi.split("]").length > doi.split("[").length)) doi = doi.slice(0, -1);
+  return doi;
 }
 
+// Keeps the query string, because many sites carry the paper id there (SSRN abstract_id, AEA
+// articles?id=, dialnet codigo=); only access tokens and tracking parameters are dropped.
 function stripQueryParams(url) {
-  try { return url.split("?")[0]; } catch (_) { return url; }
+  const i = url.indexOf("?");
+  if (i < 0) return url;
+  const hash = url.indexOf("#", i);
+  const query = hash < 0 ? url.slice(i + 1) : url.slice(i + 1, hash);
+  const kept = query.split("&")
+    .filter((p) => p && !/^(casa_token|needAccess|redirectedFrom|login|licenseType|pq-origsite|utm_[a-z]+|download=true)(=|$)/i.test(p))
+    .join("&");
+  return url.slice(0, i) + (kept ? "?" + kept : "") + (hash < 0 ? "" : url.slice(hash));
+}
+
+// Authors, venue and year as Scholar shows them; background.js uses them to find and check the
+// CrossRef record, because a title alone often returns another paper.
+function getPaperHints(authorText, venueText, yearText) {
+  const authors = authorText.split(",")
+    .map((a) => a.replace(/…|\.\.\./g, "").trim().split(/[\s\p{Pd}]+/u).filter((w) => !/^(jr|sr|ii|iii)\.?$/i.test(w)).pop())
+    .filter(Boolean);
+  // The last year: a venue name can hold an earlier one ("Proceedings of the 2005 conference ..., 2008")
+  const year = parseInt((yearText.match(/\b(?:19|20)\d{2}\b/g) || []).pop(), 10) || null;
+  return { authors, venue: venueText.trim(), year };
+}
+
+// Text of a Scholar line without our own journal badge, which is added before the buttons
+function textWithoutBadge(el) {
+  if (!el) return "";
+  const copy = el.cloneNode(true);
+  copy.querySelectorAll(".sjh-tags").forEach((t) => t.remove());
+  return copy.textContent;
+}
+
+function getSearchHints(resultEl) {
+  const parts = textWithoutBadge(resultEl.querySelector(".gs_a")).split(/\s[-–—]\s/);
+  // No authors: the line starts with the venue and the year
+  if (/(^|,)\s*(?:19|20)\d{2}\s*$/.test(parts[0])) parts.unshift("");
+  const pub = parts.length > 1 ? parts[1] : "";
+  let venue = pub.replace(/,?\s*(?:19|20)\d{2}\s*$/, "");
+  // "D Purohit - 2002 - agora.edu.es": the middle part is only a year, or a site name
+  if (/^\s*\d*\s*$/.test(venue) || /\.(com|org|edu|net)\b/i.test(venue)) venue = "";
+  return getPaperHints(parts[0], venue, pub);
+}
+
+// Asks the background for the paper's DOI; never throws and always answers
+function lookupDoi(title, hints, done) {
+  try {
+    chrome.runtime.sendMessage({ type: "LOOKUP_DOI", title, hints }, (result) => {
+      done(chrome.runtime.lastError || !result ? { doi: null, error: "api_error" } : result);
+    });
+  } catch (_) {
+    done({ doi: null, error: "api_error" }); // extension was updated: this page needs a reload
+  }
 }
 
 function makeBtn(cls, label) {
@@ -449,44 +526,54 @@ function injectAccessButtons(resultEl) {
     btnContainer.appendChild(btn);
   }
 
-  if (prefs.enableScihub) {
-    const btn = makeBtn("sjh-btn-scihub", "Sci-Hub");
-    btnContainer.appendChild(btn);
+  const urlDoi = extractDOIFromUrl(paperUrl);
+  let scihubBtn = null;
+  let ebscoBtn = null;
 
-    const urlDoi = extractDOIFromUrl(paperUrl);
-    if (urlDoi) {
-      btn.href = getScihubBase() + urlDoi;
-    } else {
-      btn.href = getScihubBase() + stripQueryParams(paperUrl);
-      const title = titleLink.textContent.trim();
-      chrome.runtime.sendMessage({ type: "LOOKUP_DOI", title }, (result) => {
-        if (chrome.runtime.lastError || !result || !result.doi) return;
-        btn.href = getScihubBase() + result.doi;
-      });
-    }
+  if (prefs.enableScihub) {
+    scihubBtn = makeBtn("sjh-btn-scihub", "Sci-Hub");
+    // Without a DOI Sci-Hub gets the paper's link; the DOI replaces it when the lookup finds one
+    scihubBtn.href = getScihubBase() + (urlDoi ? doiPath(urlDoi) : stripQueryParams(paperUrl));
+    btnContainer.appendChild(scihubBtn);
   }
 
   if (prefs.enableEbsco && getEbscoTemplate()) {
-    const btn = makeBtn("sjh-btn-ebsco", "EBSCO");
-    btn.rel = "noopener noreferrer";
-    btnContainer.appendChild(btn);
-    const urlDoi = extractDOIFromUrl(paperUrl);
-    if (urlDoi) {
-      btn.href = buildEbscoUrl(urlDoi);
-    } else {
-      btn.href = "#";
-      btn.classList.add("sjh-btn-loading");
-      const title = titleLink.textContent.trim();
-      chrome.runtime.sendMessage({ type: "LOOKUP_DOI", title }, (result) => {
-        btn.classList.remove("sjh-btn-loading");
-        if (chrome.runtime.lastError || !result || !result.doi) {
-          btn.textContent = "EBSCO: no DOI";
-          btn.removeAttribute("href");
-          return;
+    ebscoBtn = makeBtn("sjh-btn-ebsco", "EBSCO");
+    ebscoBtn.rel = "noopener noreferrer";
+    if (urlDoi) ebscoBtn.href = buildEbscoUrl(urlDoi);
+    btnContainer.appendChild(ebscoBtn);
+  }
+
+  if (!urlDoi && (scihubBtn || ebscoBtn)) {
+    const title = titleLink.textContent.trim();
+    const hints = getSearchHints(resultEl);
+    const run = () => {
+      if (ebscoBtn) {
+        ebscoBtn.textContent = "EBSCO";
+        ebscoBtn.href = "#";
+        ebscoBtn.classList.add("sjh-btn-loading");
+      }
+      lookupDoi(title, hints, (result) => {
+        if (result.doi && scihubBtn) scihubBtn.href = getScihubBase() + doiPath(result.doi);
+        if (!ebscoBtn) return;
+        ebscoBtn.classList.remove("sjh-btn-loading");
+        if (result.doi) {
+          ebscoBtn.href = buildEbscoUrl(result.doi);
+        } else if (result.error === "no_result") {
+          ebscoBtn.textContent = "EBSCO: no DOI";
+          ebscoBtn.removeAttribute("href");
+        } else {
+          // CrossRef did not answer: a click tries again
+          ebscoBtn.textContent = "EBSCO: retry";
+          ebscoBtn.addEventListener("click", (e) => { e.preventDefault(); run(); }, { once: true });
         }
-        btn.href = buildEbscoUrl(result.doi);
       });
-    }
+    };
+    run();
+    // Lookups run one per second: the result under the pointer goes first
+    btnContainer.addEventListener("pointerenter", () => {
+      try { chrome.runtime.sendMessage({ type: "PRIORITIZE_DOI", title, hints }, () => void chrome.runtime.lastError); } catch (_) {}
+    });
   }
 
   const titleContainer = resultEl.querySelector(".gs_rt");
@@ -510,14 +597,26 @@ function injectAccessButtonsProfile(rowEl) {
   btnContainer.className = "sjh-access-btns";
 
   const citationUrl = titleLink.href;
+  const gray = tdEl.querySelectorAll(".gs_gray");
+  const hints = getPaperHints(textWithoutBadge(gray[0]),
+    cleanProfileJournalText(textWithoutBadge(gray[1])) || "",
+    rowEl.querySelector(".gsc_a_y")?.textContent || "");
   let cached = null;
 
-  async function resolve() {
+  // urlOnly: the Library button needs the paper's page, not its DOI
+  async function resolve(urlOnly) {
     if (cached) return cached;
-    cached = await new Promise((resolve) => {
-      chrome.runtime.sendMessage({ type: "GET_PAPER_ACCESS", citationUrl, title }, resolve);
-    });
-    return cached || {};
+    let result;
+    try {
+      result = await new Promise((resolve) => {
+        chrome.runtime.sendMessage({ type: "GET_PAPER_ACCESS", citationUrl, title, hints, urlOnly }, (r) => {
+          resolve(chrome.runtime.lastError ? null : r);
+        });
+      });
+    } catch (_) {} // extension was updated: this page needs a reload
+    // Keep the answer only when it is final, so a temporary failure is tried again on the next click
+    if (result && (!result.error || result.error === "no_result")) cached = result;
+    return result || { error: "api_error" };
   }
 
   if (prefs.enableProxy && getProxyBase()) {
@@ -528,9 +627,9 @@ function injectAccessButtonsProfile(rowEl) {
       const newTab = window.open("about:blank", "_blank");
       if (newTab) { try { newTab.document.title = "Redirecting via library proxy..."; newTab.document.body.innerText = "Looking up paper URL... This may take a few seconds."; } catch (_) {} }
       btn.textContent = "...";
-      const result = await resolve();
+      const result = await resolve(true);
       btn.textContent = "Library";
-      const url = result.publisherUrl || (result.doi ? "https://doi.org/" + result.doi : null);
+      const url = result.publisherUrl || (result.doi ? "https://doi.org/" + doiPath(result.doi) : null);
       if (url && newTab) {
         newTab.location.href = buildProxyUrl(url);
       } else {
@@ -552,7 +651,7 @@ function injectAccessButtonsProfile(rowEl) {
       btn.textContent = "...";
 
       const result = await resolve();
-      const target = result.doi || result.publisherUrl;
+      const target = result.doi ? doiPath(result.doi) : result.publisherUrl;
       if (target && newTab) {
         newTab.location.href = getScihubBase() + target;
         if (result.doi) {
@@ -560,8 +659,11 @@ function injectAccessButtonsProfile(rowEl) {
         } else if (result.error === "rate_limited") {
           btn.textContent = "No DOI (API limit)";
           setTimeout(() => { btn.textContent = "Sci-Hub"; cached = null; }, 5000);
-        } else {
+        } else if (result.error === "no_result") {
           btn.textContent = "No DOI (via URL)";
+        } else {
+          btn.textContent = "Lookup failed (via URL)";
+          setTimeout(() => { btn.textContent = "Sci-Hub"; }, 5000);
         }
       } else {
         if (newTab) newTab.close();
@@ -569,7 +671,9 @@ function injectAccessButtonsProfile(rowEl) {
           btn.textContent = "API limit";
           setTimeout(() => { btn.textContent = "Sci-Hub"; cached = null; }, 5000);
         } else {
-          btn.textContent = result.error === "no_result" ? "No DOI found" : "Not found";
+          btn.textContent = result.error === "no_result" ? "No DOI found" :
+            result.error === "api_error" ? "Lookup failed" : "Not found";
+          setTimeout(() => { btn.textContent = "Sci-Hub"; }, 3000);
         }
       }
     });
@@ -590,7 +694,8 @@ function injectAccessButtonsProfile(rowEl) {
         openNoReferrer(newTab, buildEbscoUrl(result.doi));
       } else {
         if (newTab) newTab.close();
-        btn.textContent = result.error === "rate_limited" ? "API limit" : "No DOI found";
+        btn.textContent = result.error === "rate_limited" ? "API limit" :
+          result.error === "api_error" ? "Lookup failed" : "No DOI found";
         setTimeout(() => { btn.textContent = "EBSCO"; cached = null; }, 3000);
       }
     });
@@ -787,6 +892,7 @@ function init() {
   chrome.runtime.sendMessage({ type: "GET_CONFIG" }, (config) => {
     if (!chrome.runtime.lastError && config) {
       configData = config;
+      if (journalData) loadPrefsAndProcess(); // journals came first: redraw with the default URLs
     }
   });
 
