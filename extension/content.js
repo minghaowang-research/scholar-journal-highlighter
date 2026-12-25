@@ -5,7 +5,7 @@ let userCustom = [];
 let prefs = {
   showUtd24: true, showFt50: true, showAbdc: true, showCustom: true,
   displayMode: "highlight",
-  enableScihub: false, enableProxy: false, scihubUrl: "", proxyUrl: "", enableEbsco: false, ebscoUrl: "",
+  enableScihub: false, enableProxy: false, scihubUrl: "", proxyUrl: "", enableEbsco: false, ebscoUrl: "", ebscoUrl2: "",
   showCitations: true,
 };
 let configData = null;
@@ -384,14 +384,24 @@ function buildProxyUrl(targetUrl) {
 // resolver opened the PDF for 67; for the rest it showed a record without full text, "No exact
 // match" or "Persistent Link Login ... Error Code 108" (it picked a database the library lacks).
 // The library's resolver listed a full-text source for 48 of the 50 papers it was tried on.
-function getEbscoTemplate() {
-  let tpl = (prefs.ebscoUrl || "").replace(/\s+/g, "").replace(/\{doi\}/gi, "{doi}");
+function cleanEbscoTemplate(raw) {
+  let tpl = (raw || "").replace(/\s+/g, "").replace(/\{doi\}/gi, "{doi}");
   if (tpl && !/^https?:\/\//i.test(tpl)) tpl = "https://" + tpl;
   return tpl.includes("{doi}") ? tpl : "";
 }
 
-function buildEbscoUrl(doi) {
-  return getEbscoTemplate().split("{doi}").join(encodeURIComponent(doi));
+// The EBSCO button and, when the user gave a second pattern, the "Find" button beside it
+// (for example: EBSCO = the direct link, Find = the library's list of sources as the backup).
+function getEbscoLinks() {
+  if (!prefs.enableEbsco) return [];
+  return [
+    { label: "EBSCO", cls: "sjh-btn-ebsco", tpl: cleanEbscoTemplate(prefs.ebscoUrl) },
+    { label: "Find", cls: "sjh-btn-ebsco sjh-btn-finder", tpl: cleanEbscoTemplate(prefs.ebscoUrl2) },
+  ].filter((l) => l.tpl);
+}
+
+function buildEbscoUrl(tpl, doi) {
+  return tpl.split("{doi}").join(encodeURIComponent(doi));
 }
 
 // A DOI in a URL path: # and ? must be encoded or the browser cuts the DOI there (10.1002/(SICI)...CO;2-#)
@@ -528,7 +538,6 @@ function injectAccessButtons(resultEl) {
 
   const urlDoi = extractDOIFromUrl(paperUrl);
   let scihubBtn = null;
-  let ebscoBtn = null;
 
   if (prefs.enableScihub) {
     scihubBtn = makeBtn("sjh-btn-scihub", "Sci-Hub");
@@ -537,36 +546,41 @@ function injectAccessButtons(resultEl) {
     btnContainer.appendChild(scihubBtn);
   }
 
-  if (prefs.enableEbsco && getEbscoTemplate()) {
-    ebscoBtn = makeBtn("sjh-btn-ebsco", "EBSCO");
-    ebscoBtn.rel = "noopener noreferrer";
-    if (urlDoi) ebscoBtn.href = buildEbscoUrl(urlDoi);
-    btnContainer.appendChild(ebscoBtn);
-  }
+  let retry = null; // set while the DOI lookup has failed: a click on an EBSCO button runs it again
+  const ebscoBtns = getEbscoLinks().map((link) => {
+    const btn = makeBtn(link.cls, link.label);
+    btn.rel = "noopener noreferrer";
+    if (urlDoi) btn.href = buildEbscoUrl(link.tpl, urlDoi);
+    btn.addEventListener("click", (e) => { if (retry) { e.preventDefault(); retry(); } });
+    btnContainer.appendChild(btn);
+    return { btn, link };
+  });
 
-  if (!urlDoi && (scihubBtn || ebscoBtn)) {
+  if (!urlDoi && (scihubBtn || ebscoBtns.length)) {
     const title = titleLink.textContent.trim();
     const hints = getSearchHints(resultEl);
     const run = () => {
-      if (ebscoBtn) {
-        ebscoBtn.textContent = "EBSCO";
-        ebscoBtn.href = "#";
-        ebscoBtn.classList.add("sjh-btn-loading");
+      retry = null;
+      for (const { btn, link } of ebscoBtns) {
+        btn.textContent = link.label;
+        btn.href = "#";
+        btn.classList.add("sjh-btn-loading");
       }
       lookupDoi(title, hints, (result) => {
         if (result.doi && scihubBtn) scihubBtn.href = getScihubBase() + doiPath(result.doi);
-        if (!ebscoBtn) return;
-        ebscoBtn.classList.remove("sjh-btn-loading");
-        if (result.doi) {
-          ebscoBtn.href = buildEbscoUrl(result.doi);
-        } else if (result.error === "no_result") {
-          ebscoBtn.textContent = "EBSCO: no DOI";
-          ebscoBtn.removeAttribute("href");
-        } else {
-          // CrossRef did not answer: a click tries again
-          ebscoBtn.textContent = "EBSCO: retry";
-          ebscoBtn.addEventListener("click", (e) => { e.preventDefault(); run(); }, { once: true });
+        for (const { btn, link } of ebscoBtns) {
+          btn.classList.remove("sjh-btn-loading");
+          if (result.doi) {
+            btn.href = buildEbscoUrl(link.tpl, result.doi);
+          } else if (result.error === "no_result") {
+            btn.textContent = link.label + ": no DOI";
+            btn.removeAttribute("href");
+          } else {
+            // CrossRef did not answer: a click tries again
+            btn.textContent = link.label + ": retry";
+          }
         }
+        if (!result.doi && result.error !== "no_result") retry = run;
       });
     };
     run();
@@ -680,8 +694,8 @@ function injectAccessButtonsProfile(rowEl) {
     btnContainer.appendChild(btn);
   }
 
-  if (prefs.enableEbsco && getEbscoTemplate()) {
-    const btn = makeBtn("sjh-btn-ebsco", "EBSCO");
+  for (const link of getEbscoLinks()) {
+    const btn = makeBtn(link.cls, link.label);
     btn.href = "#";
     btn.addEventListener("click", async (e) => {
       e.preventDefault();
@@ -689,14 +703,14 @@ function injectAccessButtonsProfile(rowEl) {
       if (newTab) { try { newTab.document.title = "Opening EBSCO..."; newTab.document.body.innerText = "Looking up paper DOI... This may take a few seconds."; } catch (_) {} }
       btn.textContent = "...";
       const result = await resolve();
-      btn.textContent = "EBSCO";
+      btn.textContent = link.label;
       if (result.doi && newTab) {
-        openNoReferrer(newTab, buildEbscoUrl(result.doi));
+        openNoReferrer(newTab, buildEbscoUrl(link.tpl, result.doi));
       } else {
         if (newTab) newTab.close();
         btn.textContent = result.error === "rate_limited" ? "API limit" :
           result.error === "api_error" ? "Lookup failed" : "No DOI found";
-        setTimeout(() => { btn.textContent = "EBSCO"; cached = null; }, 3000);
+        setTimeout(() => { btn.textContent = link.label; cached = null; }, 3000);
       }
     });
     btnContainer.appendChild(btn);
@@ -873,7 +887,7 @@ function loadPrefsAndProcess() {
     {
       showUtd24: true, showFt50: true, showAbdc: true, showCustom: true,
       displayMode: "highlight", customJournals: [],
-      enableScihub: false, enableProxy: false, scihubUrl: "", proxyUrl: "", enableEbsco: false, ebscoUrl: "",
+      enableScihub: false, enableProxy: false, scihubUrl: "", proxyUrl: "", enableEbsco: false, ebscoUrl: "", ebscoUrl2: "",
       showCitations: true, showProfileSummary: true,
     },
     (p) => {

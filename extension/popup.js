@@ -8,7 +8,7 @@ const TOGGLE_KEYS = {
 const DEFAULTS = {
   showUtd24: true, showFt50: true, showAbdc: true, showCustom: true,
   displayMode: "highlight", customJournals: [],
-  enableScihub: false, enableProxy: false, scihubUrl: "", proxyUrl: "", enableEbsco: false, ebscoUrl: "",
+  enableScihub: false, enableProxy: false, scihubUrl: "", proxyUrl: "", enableEbsco: false, ebscoUrl: "", ebscoUrl2: "",
   showCitations: true, showProfileSummary: true,
 };
 
@@ -31,6 +31,7 @@ function loadPreferences() {
       document.getElementById("proxy-url").value = prefs.proxyUrl;
       document.getElementById("toggle-ebsco").checked = prefs.enableEbsco;
       document.getElementById("ebsco-url").value = prefs.ebscoUrl;
+      document.getElementById("ebsco-url2").value = prefs.ebscoUrl2;
       document.getElementById("toggle-citations").checked = prefs.showCitations;
       document.getElementById("toggle-summary").checked = prefs.showProfileSummary;
 
@@ -186,6 +187,7 @@ function onAccessChange() {
     proxyUrl: document.getElementById("proxy-url").value.trim(),
     enableEbsco: document.getElementById("toggle-ebsco").checked,
     ebscoUrl: document.getElementById("ebsco-url").value.trim(),
+    ebscoUrl2: document.getElementById("ebsco-url2").value.trim(),
   };
   updateUrlRowVisibility();
   chrome.storage.sync.set(settings, () => notifyTab("ACCESS_CHANGED"));
@@ -416,6 +418,7 @@ document.getElementById("scihub-url").addEventListener("change", onAccessChange)
 document.getElementById("proxy-url").addEventListener("change", onAccessChange);
 document.getElementById("toggle-ebsco").addEventListener("change", onAccessChange);
 document.getElementById("ebsco-url").addEventListener("change", onAccessChange);
+document.getElementById("ebsco-url2").addEventListener("change", onAccessChange);
 
 
 

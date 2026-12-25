@@ -99,3 +99,8 @@ h3 { margin: 0 0 14px 0; font-size: 15px; font-weight: 700; }
 #refresh-btn:hover { background: #e5e7eb; }
 #refresh-btn:disabled { opacity: 0.6; cursor: default; }
 #data-status { font-size: 11px; color: #6b7280; }
+
+/* Second EBSCO pattern (the "Find" button) sits under the first one */
+#ebsco-url2 {
+  margin-top: 4px;
+}

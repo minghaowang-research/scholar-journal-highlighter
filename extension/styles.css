@@ -126,6 +126,10 @@
   color: #92400e;
   border: 1px solid #fcd34d;
 }
+/* "Find": the second, optional EBSCO link (e.g. the library's list of sources) */
+.sjh-btn-finder {
+  background: #fffbeb;
+}
 
 /* Citation highlighting -- luminance-based scale, no hue overlap with journal colors.
    All pass WCAG AA (4.5:1+). Backgrounds step from subtle to strong. */
