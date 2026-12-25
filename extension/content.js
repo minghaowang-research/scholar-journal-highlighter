@@ -390,13 +390,13 @@ function cleanEbscoTemplate(raw) {
   return tpl.includes("{doi}") ? tpl : "";
 }
 
-// The EBSCO button and, when the user gave a second pattern, the "Find" button beside it
-// (for example: EBSCO = the direct link, Find = the library's list of sources as the backup).
+// The EBSCO button and, when the user gave a second pattern, the "Sources" button beside it
+// (for example: EBSCO = the direct link, Sources = the library's list of sources as the backup).
 function getEbscoLinks() {
   if (!prefs.enableEbsco) return [];
   return [
     { label: "EBSCO", cls: "sjh-btn-ebsco", tpl: cleanEbscoTemplate(prefs.ebscoUrl) },
-    { label: "Find", cls: "sjh-btn-ebsco sjh-btn-finder", tpl: cleanEbscoTemplate(prefs.ebscoUrl2) },
+    { label: "Sources", cls: "sjh-btn-ebsco sjh-btn-finder", tpl: cleanEbscoTemplate(prefs.ebscoUrl2) },
   ].filter((l) => l.tpl);
 }
 

@@ -30,7 +30,7 @@ This extension includes an optional Sci-Hub integration for convenience. **Sci-H
 ### Paper Access (v3.0+)
 
 - **Library proxy** (recommended): adds a Library button that opens the paper through your institution's proxy (e.g., EZproxy, OpenAthens). Enter your proxy URL in settings -- works with any university.
-- **EBSCO links** (v3.4+, optional): adds an EBSCO button, and an optional second "Find" button (v3.4.5+), that open the paper through EBSCO's or your library's link resolver, using the paper's DOI. Works only if your library uses EBSCO and your browser is logged in (campus network or school login); what you get depends on your library's subscriptions.
+- **EBSCO links** (v3.4+, optional): adds an EBSCO button, and an optional second "Sources" button (v3.4.5+; named "Find" in v3.4.5), that open the paper through EBSCO's or your library's link resolver, using the paper's DOI. Works only if your library uses EBSCO and your browser is logged in (campus network or school login); what you get depends on your library's subscriptions.
 - **Sci-Hub links** (optional): adds a Sci-Hub button next to each search result title. Uses DOI extraction from Google Scholar citation pages, with CrossRef API as fallback. Sci-Hub URL is user-configurable. See [disclaimer](#important-about-sci-hub).
 - **Citation highlighting**: high-citation papers are visually emphasized (100+, 500+, 1000+).
 - **Profile summary bar** (v3.2+): on author profile pages, shows publication counts per list with percentages across all publications (e.g., "76 UTD24 (10%) | 105 FT50 (14%) | 777 in Scholar profile").
@@ -74,13 +74,13 @@ Click the puzzle icon in Chrome, then pin Scholar Journal Highlighter. Click the
 
 The extension formats the paper link correctly for each type. With OpenAthens, the paper opens on the publisher's normal address (no proxy name in the URL); look for "Access provided by [your school]" on the page.
 
-**EBSCO links (optional):** Enable "EBSCO links" and enter a link pattern with `{doi}` where the DOI goes. There are two fields: the first makes the **EBSCO** button, the second (optional, v3.4.5+) makes a **Find** button beside it. Two kinds of link work, and you can put one in each field:
+**EBSCO links (optional):** Enable "EBSCO links" and enter a link pattern with `{doi}` where the DOI goes. There are two fields: the first makes the **EBSCO** button, the second (optional, v3.4.5+) makes a **Sources** button beside it. Two kinds of link work, and you can put one in each field:
 - EBSCO's general resolver: `https://openurl.ebsco.com/fulltext/doi:{doi}?sid=ebsco:plink:crawler&id=ebsco:doi:{doi}&crl=f`. It opens the PDF directly when it works. In a test on 102 papers from the UTD24 / FT50 journals (one library, December 2026) it did so for 67; the others ended on a record without full text, "No exact match" or "Persistent Link Login ... Error Code 108".
 - Your library's own resolver (Full Text Finder): `https://resolver.ebscohost.com/openurl?custid=YOUR_LIBRARY_ID&groupid=main&authtype=ip,sso&id=doi:{doi}`. It opens a short page that lists every place your library has the paper (EBSCOhost, the publisher, JSTOR, ...), so it costs one more click but found a full-text source for 48 of the 50 papers it was tried on. `YOUR_LIBRARY_ID` is your library's EBSCO customer ID: open any "Find full text" / library link of your library (for example from Google Scholar's library links) and copy the value after `custid=` in the address.
 
-A good setup: the general resolver as **EBSCO** (fast when it works) and your library's resolver as **Find** (the backup).
+A good setup: the general resolver as **EBSCO** (fast when it works) and your library's resolver as **Sources** (the backup).
 
-SSRN working papers and other items your library does not have show no full-text source. When a paper's link has no DOI and CrossRef has no matching record, the buttons read "EBSCO: no DOI" / "Find: no DOI".
+SSRN working papers and other items your library does not have show no full-text source. When a paper's link has no DOI and CrossRef has no matching record, the buttons read "EBSCO: no DOI" / "Sources: no DOI".
 
 **Sci-Hub (optional):** Enable "Sci-Hub links" if you wish to use it. See the [disclaimer above](#important-about-sci-hub).
 
